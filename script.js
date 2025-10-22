@@ -1,5 +1,3 @@
-<script>
-
 // ===== DETECÇÃO DE PLATAFORMA E RELOAD =====
 const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
 const isReload = performance && performance.navigation && performance.navigation.type === 1;
@@ -1980,5 +1978,3 @@ window.focusOnSelected = focusOnSelected;
 window.setTopView = setTopView;
 window.setIsometricView = setIsometricView;
 window.toggleCameraLock = toggleCameraLock;
-
-</script>
