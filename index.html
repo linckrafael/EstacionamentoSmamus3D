@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8"/>
+  <title>Smamus 3D - Sistema Inteligente de Estacionamento</title>
+  <script src="https://cdn.babylonjs.com/babylon.js"></script>
+  <script src="https://cdn.babylonjs.com/gui/babylon.gui.min.js"></script>
+  <script src="https://cdn.babylonjs.com/loaders/babylonjs.loaders.min.js"></script>
+<script src="https://cdn.babylonjs.com/materialsLibrary/babylon.skyMaterial.min.js"></script>
+  <!-- Firebase (compat) -->
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="renderCanvas"></canvas>
+  
+  <!-- Smart Dashboard Header -->
+<div id="smartDashboard" class="glass-panel">
+
+  <div class="brand">
+<div class="metric-card clock-card">
+  <div class="metric-value" id="horaAtual">--:--:--</div>
+  <div class="metric-label" id="dataAtual">--/--/----</div>
+</div>
+    <i class="fa fa-car"></i>
+    ESTACIONAMENTO SMAMUS
+  </div>
+
+  
+  <div class="metrics-grid">
+    <div class="metric-card">
+      <div class="metric-value" id="totalVagas">0</div>
+      <div class="metric-label">Total</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-value" id="vagasLivres">0</div>
+      <div class="metric-label">Livres</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-value" id="vagasOcupadas">0</div>
+      <div class="metric-label">Ocupadas</div>
+    </div>
+  </div>
+
+  <div class="dashboard-section">
+    <div class="auth-section">
+      <div id="roleBadge" class="role-badge role-viewer">Usuário</div>
+      <select id="roleSelect" class="wizard-select" style="width: auto;">
+        <option value="viewer">Usuário</option>
+        <option value="operator">Operador</option>
+        <option value="admin">Administrador</option>
+      </select>
+      <input type="password" id="userPass" class="wizard-input" placeholder="Senha" style="width: 120px;"/>
+      <button class="action-btn" onclick="login()" style="min-height: auto; padding: 8px 16px;">
+        <i class="fas fa-sign-in-alt"></i>
+      </button>
+       <button id="logoutBtn" class="action-btn danger-btn hidden" onclick="logout()" style="min-height: auto; padding: 8px 16px;">
+    <i class="fas fa-sign-out-alt"></i>
+       </button>
+    </div>
+  </div>
+</div>
+
+  <!-- Botão de Bloqueio de Câmera -->
+  <div id="cameraLockBtn" class="unlocked" onclick="toggleCameraLock()">
+    <div style="text-align: center;">
+      <i class="fas fa-unlock" id="lockIcon"></i>
+      <div style="font-size: 10px; margin-top: 4px;">
+        <span id="lockText">Câmera Livre</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Control Panel -->
+  <div id="controlPanel" class="glass-panel">
+    <div class="mobile-handle"></div>
+    
+    <div class="control-section">
+      <div class="section-title">
+        <i class="fas fa-tools"></i>
+        Ferramentas
+      </div>
+      <div class="tool-grid">
+        <div class="tool-btn active" id="selectTool" onclick="toggleTool('select')">
+          <i class="fas fa-mouse-pointer"></i>
+          <span>Selecionar</span>
+        </div>
+        <div class="tool-btn" id="createTool" onclick="toggleTool('create')">
+          <i class="fas fa-plus"></i>
+          <span>Criar Vaga</span>
+        </div>
+        <div class="tool-btn" id="editTool" onclick="toggleTool('edit')">
+          <i class="fas fa-edit"></i>
+          <span>Editar Livre</span>
+        </div>
+        <div class="tool-btn" id="gridTool" onclick="toggleTool('grid')">
+          <i class="fas fa-th"></i>
+          <span>Grid Auto</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="control-section" id="cameraControls">
+      <div class="section-title">
+        <i class="fas fa-video"></i>
+        Câmera
+      </div>
+      <div class="tool-grid">
+        <div class="action-btn" onclick="resetCamera()">
+          <i class="fas fa-home"></i>
+          <span>Resetar</span>
+        </div>
+        <div class="action-btn" onclick="focusOnSelected()">
+          <i class="fas fa-crosshairs"></i>
+          <span>Focar</span>
+        </div>
+        <div class="action-btn" onclick="setTopView()">
+          <i class="fas fa-eye"></i>
+          <span>Vista Superior</span>
+        </div>
+        <div class="action-btn" onclick="setIsometricView()">
+          <i class="fas fa-cube"></i>
+          <span>Isométrica</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="control-section" id="vagaActions">
+      <div class="section-title">
+        <i class="fas fa-cog"></i>
+        Ações da Vaga
+      </div>
+      <div class="tool-grid">
+        <div class="action-btn" onclick="ocuparVaga()">
+          <i class="fas fa-car"></i>
+          <span>Ocupar</span>
+        </div>
+        <div class="action-btn" onclick="liberarVaga()">
+          <i class="fas fa-car-side"></i>
+          <span>Liberar</span>
+        </div>
+        <div class="action-btn danger-btn" onclick="deleteVaga()">
+          <i class="fas fa-trash"></i>
+          <span>Excluir</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="control-section" id="batchActions">
+      <div class="section-title">
+        <i class="fas fa-layer-group"></i>
+        Operações em Lote
+      </div>
+      <div class="tool-grid">
+        <div class="action-btn success-btn" onclick="ocuparTodas()">
+          <i class="fas fa-car"></i>
+          <span>Ocupar Todas</span>
+        </div>
+        <div class="action-btn" onclick="liberarTodas()">
+          <i class="fas fa-broom"></i>
+          <span>Liberar Todas</span>
+        </div>
+        <div class="action-btn danger-btn" onclick="excluirTodas()">
+          <i class="fas fa-trash-alt"></i>
+          <span>Excluir Todas</span>
+        </div>
+        <div class="action-btn" onclick="exportarDados()">
+          <i class="fas fa-download"></i>
+          <span>Exportar</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<!-- Botão hamburguer (apenas mobile) -->
+<button id="hamburgerBtn" class="hamburger" aria-label="Abrir menu">
+  <i class="fas fa-bars"></i>
+</button>
+
+
+
+  <!-- Vagas Panel -->
+  <div id="vagasPanel" class="glass-panel">
+    <div class="mobile-handle"></div>
+    
+    <div class="section-title">
+      <i class="fas fa-parking"></i>
+      Gerenciamento de Vagas
+    </div>
+    
+    <input type="text" class="vaga-search" id="vagaSearch" placeholder="Buscar vaga...">
+    
+    <div class="vaga-filters">
+      <div class="filter-chip active" data-filter="all">Todas</div>
+      <div class="filter-chip" data-filter="livre">Livres</div>
+      <div class="filter-chip" data-filter="ocupada">Ocupadas</div>
+    </div>
+    
+    <div id="vagasList"></div>
+  </div>
+
+  <!-- Quick Actions (when editing) -->
+  <div id="quickActions">
+    <div class="quick-btn save" onclick="saveVagaPosition()">
+      <i class="fas fa-save"></i><br>Salvar
+    </div>
+    <div class="quick-btn cancel" onclick="cancelVagaEdit()">
+      <i class="fas fa-times"></i><br>Cancelar
+    </div>
+    <div class="quick-btn" onclick="resetVagaRotation()">
+      <i class="fas fa-undo"></i><br>Reset Rot
+    </div>
+  </div>
+
+  <!-- Creation Wizard -->
+  <div id="creationWizard" class="glass-panel">
+    <div class="wizard-header">
+      <div class="wizard-title">Assistente de Criação</div>
+      <div style="font-size: 14px; color: #94a3b8;">Configure os parâmetros da nova vaga</div>
+    </div>
+    <div class="wizard-content">
+      <div class="input-group">
+        <label  for="creationType" class="input-label">Tipo de Criação</label>
+        <select class="wizard-select" id="creationType">
+          <option value="single">Vaga Individual</option>
+          <option value="row">Fileira (Horizontal)</option>
+          <option value="column">Coluna (Vertical)</option>
+          <option value="grid">Grid Automático</option>
+        </select>
+      </div>
+      <div class="input-group" id="quantityGroup">
+        <label for="vagaQuantity" class="input-label">Quantidade</label>
+        <input type="number" class="wizard-input" id="vagaQuantity" value="1" min="1" max="20">
+      </div>
+      <div class="input-group" id="spacingGroup">
+        <label for="vagaSpacing" class="input-label">Espaçamento</label>
+        <input type="number" class="wizard-input" id="vagaSpacing" value="1" min="0.5" max="5" step="0.5">
+      </div>
+      <div class="input-group">
+        <label for="vagaOrientation" class="input-label">Orientação</label>
+        <select class="wizard-select" id="vagaOrientation">
+          <option value="0">Norte (0°)</option>
+          <option value="90">Leste (90°)</option>
+          <option value="180">Sul (180°)</option>
+          <option value="270">Oeste (270°)</option>
+        </select>
+      </div>
+    </div>
+    <div class="wizard-actions">
+      <button class="wizard-btn btn-secondary" onclick="closeWizard()">Cancelar</button>
+      <button class="wizard-btn btn-primary" onclick="createVagasFromWizard()">Criar Vagas</button>
+    </div>
+  </div>
+
+  <!-- Navigation Help -->
+  <div id="navigationHelp">
+    <i class="fas fa-info-circle"></i>
+    <strong>Navegação:</strong> WASD = Mover | Mouse = Rotacionar | T = Topo | Y = Isométrica | R = Reset
+  </div>
+
+<!-- Ajuda de Navegação no Mobile -->
+<div id="mobileHelp">
+  <i class="fas fa-hand-pointer"></i> Use <b>1 dedo</b> para girar<br>
+  <i class="fas fa-hand-peace"></i> Use <b>2 dedos</b> para mover<br>
+  <i class="fas fa-search-plus"></i> Faça <b>pinça</b> para zoom
+</div>
+
+<script src="script.js"></script>
+
+</body>
+</html>
